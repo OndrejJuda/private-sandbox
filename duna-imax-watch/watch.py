@@ -69,7 +69,7 @@ def send_telegram(text: str) -> None:
 def disable_workflow() -> None:
     """V GitHub Actions vypne tenhle workflow, další dispatch z cron-job.org už nic nespustí."""
     if os.environ.get("GITHUB_ACTIONS") == "true":
-        subprocess.run(["gh", "workflow", "disable", "watch.yml"], check=False)
+        subprocess.run(["gh", "workflow", "disable", "duna-imax-watch.yml"], check=False)
 
 
 def main() -> None:

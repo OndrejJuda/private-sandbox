@@ -1,4 +1,4 @@
-name: watch
+name: duna-imax-watch
 
 on:
   # Spouští cron-job.org každou hodinu přes GitHub API (vestavěný schedule trigger je nespolehlivý).
@@ -9,11 +9,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: watch
+  group: duna-imax-watch
   cancel-in-progress: false
 
 jobs:
-  watch:
+  duna-imax-watch:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: python watch.py
+      - run: python duna-imax-watch/watch.py
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
