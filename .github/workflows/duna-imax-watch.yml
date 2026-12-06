@@ -1,8 +1,8 @@
 name: duna-imax-watch
 
 on:
-  # Spouští cron-job.org každou hodinu přes GitHub API (vestavěný schedule trigger je nespolehlivý).
-  # Ranní stav na Telegram jde v běhu mezi 6:00–6:59 pražského času, ručně přes zaškrtnutí "report".
+  # Spouští cron-job.org každých 15 minut přes GitHub API (vestavěný schedule trigger je nespolehlivý).
+  # Ranní stav na Telegram jde v běhu mezi 6:00–6:14 pražského času, ručně přes zaškrtnutí "report".
   workflow_dispatch:
     inputs:
       report:

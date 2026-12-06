@@ -9,11 +9,11 @@ Program bere z JSON API, ze kterého čte i web kina (`data-api-service/v1/quick
 ## Zprávy
 
 - **Nález IMAXu** — časy a odkaz, pak se workflow vypne.
-- **Ranní stav** — v běhu mezi 6:00–6:59 pražského času: poslední den, kdy kino Dunu hraje (IMAX a 2D časy), a do kdy má vypsaný program. Ručně: Run workflow se zaškrtnutým `report` (zároveň test, že zprávy chodí).
+- **Ranní stav** — v běhu mezi 6:00–6:14 pražského času: poslední den, kdy kino Dunu hraje (IMAX a 2D časy), a do kdy má vypsaný program. Ručně: Run workflow se zaškrtnutým `report` (zároveň test, že zprávy chodí).
 
 ## Spouštění
 
-Vestavěný `schedule` trigger GitHubu je nespolehlivý, proto workflow spouští cron-job.org každou hodinu přes `workflow_dispatch`:
+Vestavěný `schedule` trigger GitHubu je nespolehlivý, proto workflow spouští cron-job.org každých 15 minut přes `workflow_dispatch`:
 
 ```
 POST https://api.github.com/repos/OndrejJuda/private-sandbox/actions/workflows/duna-imax-watch.yml/dispatches

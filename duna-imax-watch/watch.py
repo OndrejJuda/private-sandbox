@@ -93,7 +93,8 @@ def is_report_time() -> bool:
     if os.environ.get("REPORT") == "true":  # ruční spuštění se zaškrtnutým reportem
         return True
     from zoneinfo import ZoneInfo
-    return dt.datetime.now(ZoneInfo("Europe/Prague")).hour == 6
+    now = dt.datetime.now(ZoneInfo("Europe/Prague"))
+    return now.hour == 6 and now.minute < 15  # cron-job.org každých 15 min → jen první běh po 6:00
 
 
 def tg(method: str, **params) -> dict:
