@@ -54,6 +54,48 @@ def imax_times(date: str) -> list[str]:
     )
 
 
+DATES_API = "https://www.cinemacity.cz/cz/data-api-service/v1/quickbook/10101/dates/in-cinema/{cinema}/until/2027-12-31?attr=&lang=cs_CZ"
+
+
+def fmt(date: str) -> str:
+    return f"{int(date[8:])}.{int(date[5:7])}."
+
+
+def is_imax(e: dict) -> bool:
+    return e.get("auditoriumTinyName") == "IMAX" or "70-mm" in e.get("attributeIds", [])
+
+
+def daily_report() -> str:
+    """Poslední den, kdy kino Dunu hraje, a do kdy má vypsaný souvislý program."""
+    dates = get_json(DATES_API.format(cinema=CINEMA_ID))["body"]["dates"]
+    # souvislý program = do první mezery delší než týden (dál jsou jen jednotlivé akce)
+    program_end = dates[0] if dates else None
+    for prev, cur in zip(dates, dates[1:]):
+        if (dt.date.fromisoformat(cur) - dt.date.fromisoformat(prev)).days > 7:
+            break
+        program_end = cur
+    lines = ["Duna teď v programu není vůbec."]
+    for date in reversed(dates):
+        events = [e for e in get_json(API.format(cinema=CINEMA_ID, date=date))["body"]["events"] if e["filmId"] == FILM_ID]
+        if events:
+            imax = sorted(e["eventDateTime"][11:16] for e in events if is_imax(e))
+            other = sorted(e["eventDateTime"][11:16] for e in events if not is_imax(e))
+            lines = [f"Poslední den s Dunou: {fmt(date)}", f"IMAX: {', '.join(imax) or 'nic'}"]
+            if other:
+                lines.append(f"2D: {', '.join(other)}")
+            break
+    if program_end:
+        lines.append(f"Program kina vypsaný do {fmt(program_end)}")
+    return "☀️ Duna hlídač – ranní stav\n" + "\n".join(lines)
+
+
+def is_report_time() -> bool:
+    if os.environ.get("REPORT") == "true":  # ruční spuštění se zaškrtnutým reportem
+        return True
+    from zoneinfo import ZoneInfo
+    return dt.datetime.now(ZoneInfo("Europe/Prague")).hour == 6
+
+
 def tg(method: str, **params) -> dict:
     data = urllib.parse.urlencode(params).encode() if params else None
     res = get_json(f"https://api.telegram.org/bot{config('TELEGRAM_TOKEN')}/{method}", data)
@@ -81,6 +123,9 @@ def main() -> None:
         send_telegram("Test: Duna IMAX hlídač běží. Takhle přijde upozornění.\n" + PAGE.format(date=DATES[0]))
         print("Zpráva odeslána.")
         return
+    if "--report" in sys.argv:  # jen vypíše, nic neposílá
+        print(daily_report())
+        return
     if "--check" in sys.argv:
         date = sys.argv[sys.argv.index("--check") + 1]
         print(date, imax_times(date))
@@ -90,6 +135,9 @@ def main() -> None:
         print("Po termínu, vypínám workflow.")
         disable_workflow()
         return
+
+    if is_report_time():
+        send_telegram(daily_report())
 
     found, errors = {}, 0
     for date in DATES:

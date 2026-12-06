@@ -2,7 +2,13 @@ name: duna-imax-watch
 
 on:
   # Spouští cron-job.org každou hodinu přes GitHub API (vestavěný schedule trigger je nespolehlivý).
+  # Ranní stav na Telegram jde v běhu mezi 6:00–6:59 pražského času, ručně přes zaškrtnutí "report".
   workflow_dispatch:
+    inputs:
+      report:
+        description: "Poslat i ranní stav na Telegram (test zpráv)"
+        type: boolean
+        default: false
 
 permissions:
   actions: write # gh workflow disable po nalezení
@@ -29,3 +35,4 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          REPORT: ${{ inputs.report }}

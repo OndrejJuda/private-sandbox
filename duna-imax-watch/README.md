@@ -6,6 +6,11 @@ Hlídá, jestli Cinema City Flora vypsala *Dunu: část třetí* v IMAXu na vík
 
 Program bere z JSON API, ze kterého čte i web kina (`data-api-service/v1/quickbook/10101/film-events/in-cinema/1052/at-date/YYYY-MM-DD`). IMAX promítání poznává podle `auditoriumTinyName == "IMAX"` (nebo atributu `70-mm`).
 
+## Zprávy
+
+- **Nález IMAXu** — časy a odkaz, pak se workflow vypne.
+- **Ranní stav** — v běhu mezi 6:00–6:59 pražského času: poslední den, kdy kino Dunu hraje (IMAX a 2D časy), a do kdy má vypsaný program. Ručně: Run workflow se zaškrtnutým `report` (zároveň test, že zprávy chodí).
+
 ## Spouštění
 
 Vestavěný `schedule` trigger GitHubu je nespolehlivý, proto workflow spouští cron-job.org každou hodinu přes `workflow_dispatch`:
@@ -32,6 +37,7 @@ Accept: application/vnd.github+json
 ```
 python watch.py --check 2026-12-23   # ověří detekci, nic neposílá
 python watch.py --test               # zkušební zpráva (token a chat_id z env nebo ~/.config/duna-imax-watch.json)
+python watch.py --report             # vypíše ranní stav, nic neposílá
 ```
 
 Jen standardní knihovna Pythonu 3.10+.
