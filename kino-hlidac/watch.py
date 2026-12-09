@@ -1,8 +1,6 @@
 """Kino hlídač — Cinema City Flora, zprávy na Telegram.
 
-Hlídá:
-- Dunu: část třetí v IMAXu na 2. a 3.1.2027 (do 3.1.2027),
-- Spider-Man: Beyond the Spider-Verse — zařazení do katalogu Cinema City, vypsání na Floře, IMAX na Floře.
+Hlídá Spider-Man: Beyond the Spider-Verse — zařazení do katalogu Cinema City, vypsání na Floře, IMAX na Floře.
 U IMAXu hlásí vypsání i s časem začátku prodeje a pak zvlášť start prodeje.
 Každé ráno v 6:00 pošle stav.
 
@@ -30,10 +28,6 @@ EVENTS_API = BASE + "/film-events/in-cinema/{cinema}/at-date/{date}?attr=&lang=c
 DATES_API = BASE + "/dates/in-cinema/{cinema}/until/{until}?attr=&lang=cs_CZ"
 FILMS_API = BASE + "/films/until/{until}?attr=&lang={lang}"  # celostátní katalog
 PAGE = "https://www.cinemacity.cz/cinemas/flora/1052#/buy-tickets-by-cinema?in-cinema=1052&at={date}&view-mode=list"
-
-DUNA_ID = "8105s2r"
-DUNA_DATES = ["2027-01-02", "2027-01-03"]
-DUNA_LAST_DAY = dt.date(2027, 1, 3)
 
 HERE = Path(__file__).parent
 STATE = HERE / "state.json"
@@ -208,37 +202,6 @@ def check_spiderverse(state: dict) -> str:
     return f"Spider-Verse: na Floře od {fmt(next(iter(by_day)))}, IMAX zatím ne"
 
 
-# ---------- Duna ----------
-
-def check_duna(state: dict) -> None:
-    if dt.date.today() > DUNA_LAST_DAY or state.get("duna_imax_onsale"):
-        return
-    found = {}
-    for date in DUNA_DATES:
-        imax = [e for e in film_events(date, DUNA_ID) if is_imax(e)]
-        if imax:
-            found[date] = imax
-    if not found:
-        print("Duna: IMAX na 2.–3.1. zatím není.")
-        return
-    print("Duna 2.–3.1.:", announce_imax(state, "duna_imax", "🎬 Duna v IMAXu (2.–3.1.)", found))
-
-
-def duna_report(dates: list[str]) -> list[str]:
-    if dt.date.today() > DUNA_LAST_DAY:
-        return []
-    for date in reversed(dates):
-        events = film_events(date, DUNA_ID)
-        if events:
-            imax = [e for e in events if is_imax(e)]
-            other = [e for e in events if not is_imax(e)]
-            lines = [f"Poslední den s Dunou: {fmt(date)}", f"IMAX: {times(imax) or 'nic'}"]
-            if other:
-                lines.append(f"2D: {times(other)}")
-            return lines
-    return ["Duna teď v programu není vůbec."]
-
-
 # ---------- ranní stav ----------
 
 def program_end(dates: list[str]) -> str | None:
@@ -253,7 +216,7 @@ def program_end(dates: list[str]) -> str | None:
 
 def daily_report(spider_line: str) -> str:
     dates = flora_dates()
-    lines = duna_report(dates) + [spider_line]
+    lines = [spider_line]
     end = program_end(dates)
     if end:
         lines.append(f"Program Flory vypsaný do {fmt(end)}")
@@ -284,10 +247,6 @@ def main() -> None:
         print(spider_line)
     except Exception as ex:  # síť, blokace, změna API…
         errors.append(f"Spider-Verse: {ex!r}")
-    try:
-        check_duna(state)
-    except Exception as ex:
-        errors.append(f"Duna: {ex!r}")
     save_state(state)  # i při chybě jinde, ať se odeslané zprávy neopakují
 
     if REPORT_ONLY:

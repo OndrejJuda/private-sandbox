@@ -4,16 +4,15 @@ Hlídá program Cinema City Flora a posílá zprávy Telegram botem. Workflow `.
 
 ## Co hlídá
 
-- **Duna: část třetí v IMAXu na 2.–3.1.2027** — po 3.1.2027 se přestane kontrolovat.
 - **Spider-Man: Beyond the Spider-Verse** — tři zprávy, každá jednou:
   1. film se objevil v celostátním katalogu Cinema City (premiéra, odkaz),
   2. Flora ho má vypsaný, ale bez IMAXu,
   3. IMAX na Floře (viz níž).
 
   Matchuje se na anglický název (`lang=en_GB`) obsahující „Beyond“ a „Spider-Verse“, takže nechytá Brand New Day ani reedice Into/Across the Spider-Verse.
-- **Ranní stav** — v běhu mezi 6:00–6:14 pražského času: poslední den s Dunou, stav Spider-Verse, do kdy má Flora vypsaný program. Ručně: Run workflow se zaškrtnutým `report`.
+- **Ranní stav** — v běhu mezi 6:00–6:14 pražského času: stav Spider-Verse, do kdy má Flora vypsaný program. Ručně: Run workflow se zaškrtnutým `report`.
 
-U IMAXu (Duna i Spider-Verse) chodí dvě zprávy: **vypsáno** s časem začátku prodeje a pak **prodej právě začal**. Představení totiž bývá v programu dřív, než se otevře prodej (24.–30.12. vypsáno v pondělí, prodej od středy 9.12. 17:00). Programové API to neukazuje (`blockOnlineSales` je `false`), prodejní API ano: `https://tickets.cinemacity.cz/api/presentations/{id}` vrací chybu `TICKETING_NOT_STARTED` s časem v `data`.
+U IMAXu chodí dvě zprávy: **vypsáno** s časem začátku prodeje a pak **prodej právě začal**. Představení totiž bývá v programu dřív, než se otevře prodej (Duna 24.–30.12.: vypsáno v pondělí, prodej od středy 9.12. 17:00). Programové API to neukazuje (`blockOnlineSales` je `false`), prodejní API ano: `https://tickets.cinemacity.cz/api/presentations/{id}` vrací chybu `TICKETING_NOT_STARTED` s časem v `data`.
 
 Co už bylo oznámeno, je v `state.json`; workflow ho commitne, když se změní. Smazáním klíče se zpráva pošle znovu.
 
