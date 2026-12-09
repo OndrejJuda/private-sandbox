@@ -10,7 +10,6 @@ Hlídá program Cinema City Flora a posílá zprávy Telegram botem. Workflow `.
   3. IMAX na Floře (viz níž).
 
   Matchuje se na anglický název (`lang=en_GB`) obsahující „Beyond“ a „Spider-Verse“, takže nechytá Brand New Day ani reedice Into/Across the Spider-Verse.
-- **Ranní stav** — v běhu mezi 6:00–6:14 pražského času: stav Spider-Verse, do kdy má Flora vypsaný program. Ručně: Run workflow se zaškrtnutým `report`.
 
 U IMAXu chodí dvě zprávy: **vypsáno** s časem začátku prodeje a pak **prodej právě začal**. Představení totiž bývá v programu dřív, než se otevře prodej (Duna 24.–30.12.: vypsáno v pondělí, prodej od středy 9.12. 17:00). Programové API to neukazuje (`blockOnlineSales` je `false`), prodejní API ano: `https://tickets.cinemacity.cz/api/presentations/{id}` vrací chybu `TICKETING_NOT_STARTED` s časem v `data`.
 
@@ -51,8 +50,7 @@ API kina nebo Telegram selže → běh failne, GitHub pošle email, za 15 minut 
 ## Lokálně
 
 ```
-python watch.py --report   # vypíše ranní stav, nic neposílá ani nezapisuje
-python watch.py --dry      # projde kontrolu, vypíše co by poslal
+python watch.py --dry      # vypíše stav a co by poslal; nic neposílá ani nezapisuje
 python watch.py --test     # zkušební zpráva (token a chat_id z env nebo ~/.config/kino-hlidac.json)
 ```
 

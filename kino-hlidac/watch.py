@@ -2,7 +2,6 @@
 
 Hlídá Spider-Man: Beyond the Spider-Verse — zařazení do katalogu Cinema City, vypsání na Floře, IMAX na Floře.
 U IMAXu hlásí vypsání i s časem začátku prodeje a pak zvlášť start prodeje.
-Každé ráno v 6:00 pošle stav.
 
 Běží v GitHub Actions, spouští ho cron-job.org každých 15 minut přes workflow_dispatch.
 Co už oznámil, si pamatuje v state.json (workflow ho commitne, když se změní), takže každá zpráva přijde jednou.
@@ -10,7 +9,6 @@ Co už oznámil, si pamatuje v state.json (workflow ho commitne, když se změn�
 Konfigurace z env (TELEGRAM_TOKEN, TELEGRAM_CHAT_ID), lokálně případně z ~/.config/kino-hlidac.json.
 
     python watch.py            # kontrola (posílá zprávy, zapisuje state.json)
-    python watch.py --report   # vypíše ranní stav, nic neposílá ani nezapisuje
     python watch.py --dry      # projde kontrolu, vypíše co by poslal, nic neposílá ani nezapisuje
     python watch.py --test     # zkušební zpráva
 """
@@ -32,8 +30,7 @@ PAGE = "https://www.cinemacity.cz/cinemas/flora/1052#/buy-tickets-by-cinema?in-c
 HERE = Path(__file__).parent
 STATE = HERE / "state.json"
 LOCAL_CONFIG = Path.home() / ".config" / "kino-hlidac.json"
-REPORT_ONLY = "--report" in sys.argv
-DRY = "--dry" in sys.argv or REPORT_ONLY
+DRY = "--dry" in sys.argv
 
 
 # ---------- infrastruktura ----------
@@ -56,8 +53,7 @@ def get_json(url: str, data: bytes | None = None) -> dict:
 
 def send_telegram(text: str) -> None:
     if DRY:
-        if not REPORT_ONLY:
-            print(f"[dry] Telegram:\n{text}\n")
+        print(f"[dry] Telegram:\n{text}\n")
         return
     data = urllib.parse.urlencode({"chat_id": config("TELEGRAM_CHAT_ID"), "text": text}).encode()
     res = get_json(f"https://api.telegram.org/bot{config('TELEGRAM_TOKEN')}/sendMessage", data)
@@ -127,7 +123,7 @@ def fmt_start(start: str) -> str:
 
 
 def announce_imax(state: dict, key: str, title: str, by_day: dict[str, list[dict]]) -> str:
-    """Zpráva při vypsání (s časem začátku prodeje) a při startu prodeje. Vrací stav pro ranní report."""
+    """Zpráva při vypsání (s časem začátku prodeje) a při startu prodeje. Vrací stav do logu."""
     if state.get(f"{key}_onsale"):
         return "v prodeji"
     first_day = next(iter(by_day))
@@ -178,7 +174,7 @@ def spiderverse_flora(film: dict) -> dict[str, list[dict]]:
 
 
 def check_spiderverse(state: dict) -> str:
-    """Pošle zprávy o změnách a vrátí řádek do ranního stavu."""
+    """Pošle zprávy o změnách a vrátí stav do logu."""
     film = find_spiderverse()
     if not film:
         return "Spider-Verse: v katalogu zatím není"
@@ -202,35 +198,6 @@ def check_spiderverse(state: dict) -> str:
     return f"Spider-Verse: na Floře od {fmt(next(iter(by_day)))}, IMAX zatím ne"
 
 
-# ---------- ranní stav ----------
-
-def program_end(dates: list[str]) -> str | None:
-    """Souvislý program = do první mezery delší než týden (dál jsou jen jednotlivé akce)."""
-    end = dates[0] if dates else None
-    for prev, cur in zip(dates, dates[1:]):
-        if (dt.date.fromisoformat(cur) - dt.date.fromisoformat(prev)).days > 7:
-            break
-        end = cur
-    return end
-
-
-def daily_report(spider_line: str) -> str:
-    dates = flora_dates()
-    lines = [spider_line]
-    end = program_end(dates)
-    if end:
-        lines.append(f"Program Flory vypsaný do {fmt(end)}")
-    return "☀️ Kino hlídač – ranní stav\n" + "\n".join(lines)
-
-
-def is_report_time() -> bool:
-    if os.environ.get("REPORT") == "true":  # ruční spuštění se zaškrtnutým reportem
-        return True
-    from zoneinfo import ZoneInfo
-    now = dt.datetime.now(ZoneInfo("Europe/Prague"))
-    return now.hour == 6 and now.minute < 15  # cron-job.org každých 15 min → jen první běh po 6:00
-
-
 # ---------- main ----------
 
 def main() -> None:
@@ -241,18 +208,11 @@ def main() -> None:
 
     state = load_state()
     errors = []
-    spider_line = "Spider-Verse: kontrola selhala"
     try:
-        spider_line = check_spiderverse(state)
-        print(spider_line)
+        print(check_spiderverse(state))
     except Exception as ex:  # síť, blokace, změna API…
         errors.append(f"Spider-Verse: {ex!r}")
-    save_state(state)  # i při chybě jinde, ať se odeslané zprávy neopakují
-
-    if REPORT_ONLY:
-        print(daily_report(spider_line))
-    elif is_report_time():
-        send_telegram(daily_report(spider_line))
+    save_state(state)  # i při chybě, ať se odeslané zprávy neopakují
 
     if errors:
         sys.exit("\n".join(errors))  # failnutý běh → GitHub pošle email
