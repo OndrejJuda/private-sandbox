@@ -2,7 +2,8 @@
 
 Hlídá:
 - Dunu: část třetí v IMAXu na 2. a 3.1.2027 (do 3.1.2027),
-- Spider-Man: Beyond the Spider-Verse — zařazení do katalogu Cinema City, předprodej na Floře, IMAX na Floře.
+- Spider-Man: Beyond the Spider-Verse — zařazení do katalogu Cinema City, vypsání na Floře, IMAX na Floře.
+U IMAXu hlásí vypsání i s časem začátku prodeje a pak zvlášť start prodeje.
 Každé ráno v 6:00 pošle stav.
 
 Běží v GitHub Actions, spouští ho cron-job.org každých 15 minut přes workflow_dispatch.
@@ -104,6 +105,54 @@ def times(events: list[dict]) -> str:
     return ", ".join(sorted(e["eventDateTime"][11:16] for e in events))
 
 
+# ---------- začátek prodeje ----------
+# Představení bývá v programu dřív, než se otevře prodej (např. vypsané v pondělí, prodej ve středu v 17:00).
+# Programové API to neukazuje (blockOnlineSales je false), prodejní API ano: TICKETING_NOT_STARTED + čas.
+
+SALES_API = "https://tickets.cinemacity.cz/api/presentations/{id}?referralMiniSiteId=0"
+WEEKDAYS = ["pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle"]
+
+
+def sales_start(event: dict) -> str | None:
+    """'YYYY-MM-DD HH:MM', když prodej ještě nezačal; None, když se už prodává."""
+    res = get_json(SALES_API.format(id=event["id"]))
+    err = res.get("error") or {}
+    if err.get("error") == "TICKETING_NOT_STARTED":
+        return err.get("data") or "?"
+    if err:
+        print(f"Prodejní API: {err}")  # vyprodáno apod. — bereme jako 'prodej běží'
+    return None
+
+
+def fmt_start(start: str) -> str:
+    try:
+        d = dt.datetime.strptime(start, "%Y-%m-%d %H:%M")
+    except ValueError:
+        return start
+    return f"{WEEKDAYS[d.weekday()]} {d.day}.{d.month}. v {d:%H:%M}"
+
+
+def announce_imax(state: dict, key: str, title: str, by_day: dict[str, list[dict]]) -> str:
+    """Zpráva při vypsání (s časem začátku prodeje) a při startu prodeje. Vrací stav pro ranní report."""
+    if state.get(f"{key}_onsale"):
+        return "v prodeji"
+    first_day = next(iter(by_day))
+    start = sales_start(by_day[first_day][0])
+    lines = "\n".join(f"{fmt(d)}: {times(evs)}" for d, evs in list(by_day.items())[:7])
+    link = PAGE.format(date=first_day)
+    if not state.get(f"{key}_listed"):
+        if start:
+            send_telegram(f"{title}: vypsáno na Floře\n{lines}\n\n⏰ Prodej začne {fmt_start(start)}\n{link}")
+        else:
+            send_telegram(f"{title}: v prodeji – Flora\n{lines}\n\n{link}")
+            state[f"{key}_onsale"] = True
+        state[f"{key}_listed"] = True
+    elif not start:
+        send_telegram(f"🟢 {title}: prodej právě začal – Flora\n{lines}\n\n{link}")
+        state[f"{key}_onsale"] = True
+    return "v prodeji" if state.get(f"{key}_onsale") else f"vypsáno, prodej od {fmt_start(start)}"
+
+
 # ---------- Spider-Verse ----------
 
 def is_spiderverse(name_en: str, name_cs: str) -> bool:
@@ -148,24 +197,21 @@ def check_spiderverse(state: dict) -> str:
         return f"Spider-Verse: v katalogu (premiéra {release}), na Floře zatím nic"
     imax = {d: [e for e in evs if is_imax(e)] for d, evs in by_day.items()}
     imax = {d: evs for d, evs in imax.items() if evs}
-    if imax and not state.get("spiderverse_imax"):
-        lines = "\n".join(f"{fmt(d)}: {times(evs)}" for d, evs in list(imax.items())[:7])
-        send_telegram(f"🕷️🎬 Spider-Verse v IMAXu je v prodeji – Flora\n{lines}\n\n{PAGE.format(date=next(iter(imax)))}")
-        state["spiderverse_imax"] = True
-        state["spiderverse_flora"] = True
-    elif not state.get("spiderverse_flora"):
-        lines = "\n".join(f"{fmt(d)}: {times(evs)}" for d, evs in list(by_day.items())[:5])
-        send_telegram(f"🕷️ Spider-Verse má na Floře předprodej, zatím bez IMAXu\n{lines}\nIMAX hlídám dál.\n\n{PAGE.format(date=next(iter(by_day)))}")
-        state["spiderverse_flora"] = True
     if imax:
-        return f"Spider-Verse: IMAX v prodeji ({len(imax)} dní, od {fmt(next(iter(imax)))})"
+        status = announce_imax(state, "spiderverse_imax", "🕷️🎬 Spider-Verse v IMAXu", imax)
+        state["spiderverse_flora"] = True
+        return f"Spider-Verse IMAX: {status} ({len(imax)} dní, od {fmt(next(iter(imax)))})"
+    if not state.get("spiderverse_flora"):
+        lines = "\n".join(f"{fmt(d)}: {times(evs)}" for d, evs in list(by_day.items())[:5])
+        send_telegram(f"🕷️ Spider-Verse je vypsaný na Floře, zatím bez IMAXu\n{lines}\nIMAX hlídám dál.\n\n{PAGE.format(date=next(iter(by_day)))}")
+        state["spiderverse_flora"] = True
     return f"Spider-Verse: na Floře od {fmt(next(iter(by_day)))}, IMAX zatím ne"
 
 
 # ---------- Duna ----------
 
 def check_duna(state: dict) -> None:
-    if dt.date.today() > DUNA_LAST_DAY or state.get("duna_imax"):
+    if dt.date.today() > DUNA_LAST_DAY or state.get("duna_imax_onsale"):
         return
     found = {}
     for date in DUNA_DATES:
@@ -175,10 +221,7 @@ def check_duna(state: dict) -> None:
     if not found:
         print("Duna: IMAX na 2.–3.1. zatím není.")
         return
-    summary = "; ".join(f"{fmt(d)}: {times(evs)}" for d, evs in found.items())
-    links = "\n".join(PAGE.format(date=d) for d in found)
-    send_telegram(f"🎬 Duna v IMAXu je v prodeji – Flora\n{summary}\n\n{links}")
-    state["duna_imax"] = True
+    print("Duna 2.–3.1.:", announce_imax(state, "duna_imax", "🎬 Duna v IMAXu (2.–3.1.)", found))
 
 
 def duna_report(dates: list[str]) -> list[str]:
